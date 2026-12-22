@@ -6,6 +6,9 @@ import co.aikar.commands.annotation.CommandCompletion
 import co.aikar.commands.annotation.CommandPermission
 import co.aikar.commands.annotation.Description
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.stripAllTags
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.command.ConsoleCommandSender
@@ -26,8 +29,27 @@ class ChatCommands : BaseCommand() {
         val senderName = if (sender is ConsoleCommandSender) consoleName else sender.name
         val receiverName = if (receiver is ConsoleCommandSender) consoleName else receiver.name
 
-        sender.sendMessage(mmd("<gray>[You -> <white>$receiverName</white>]:</gray> $message"))
-        receiver.sendMessage(mmd("<gray>[<white>$senderName</white> -> You]:</gray> $message"))
+        // Prevent clickable command injection
+        val content = if (sender.hasPermission("pixelessentials.chat.minimessage")) {
+            mmd(message)
+        } else {
+            Component.text(stripAllTags(message))
+        }
+
+        sender.sendMessage(
+            mmd(
+                "<gray>[You -> <white><name></white>]:</gray> <message>",
+                Placeholder.unparsed("name", receiverName),
+                Placeholder.component("message", content)
+            )
+        )
+        receiver.sendMessage(
+            mmd(
+                "<gray>[<white><name></white> -> You]:</gray> <message>",
+                Placeholder.unparsed("name", senderName),
+                Placeholder.component("message", content)
+            )
+        )
 
         val trackingKey = if (receiver is ConsoleCommandSender) consoleName else receiver.name
         lastReceivedMessages[trackingKey] = MessageData(senderName, Instant.now())

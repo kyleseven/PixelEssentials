@@ -4,8 +4,8 @@ import io.papermc.paper.chat.ChatRenderer
 import io.papermc.paper.event.player.AsyncChatEvent
 import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.stripAllTags
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -47,7 +47,7 @@ class ChatListener(private val plugin: PixelEssentials) : Listener, ChatRenderer
         var processedMessage = rawMessage
 
         if (!player.hasPermission("pixelessentials.chat.minimessage")) {
-            processedMessage = MiniMessage.miniMessage().stripTags(rawMessage)
+            processedMessage = stripAllTags(rawMessage)
         }
 
         if (player.hasPermission("pixelessentials.chat.url")) {

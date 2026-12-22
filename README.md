@@ -83,7 +83,7 @@ These permissions are not required to execute any commands, but are used to gran
 
 | Permission                                 | Description                                                 |
 |--------------------------------------------|-------------------------------------------------------------|
-| `pixelessentials.chat.minimessage`         | Allow MiniMessage formatting in chat.                       |
+| `pixelessentials.chat.minimessage`         | Allow MiniMessage formatting in chat and private messages.  |
 | `pixelessentials.chat.url`                 | URLs in chat from this user will be clickable.              |
 | `pixelessentials.sudo.exempt`              | `/sudo` will fail if used on a player with this permission. |
 | `pixelessentials.teleport.cooldown.bypass` | Bypass teleport cooldowns.                                  |

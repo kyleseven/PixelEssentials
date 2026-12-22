@@ -22,6 +22,24 @@ fun mmd(s: String, vararg resolvers: TagResolver): Component {
 }
 
 /**
+ * Remove all MiniMessage tags from untrusted text.
+ *
+ * Removing a tag can join the text around it into a new one, e.g. `<<red>click:...>` becomes `<click:...>`,
+ * so this repeats until there is nothing left to remove.
+ *
+ * @param s The string to strip.
+ * @return The string without tags.
+ */
+fun stripAllTags(s: String): String {
+    var current = s
+    while (true) {
+        val stripped = MiniMessage.miniMessage().stripTags(current)
+        if (stripped == current) return current
+        current = stripped
+    }
+}
+
+/**
  * Serialize a [Component] into a string using MiniMessage.
  *
  * @param c The [Component] to serialize.
