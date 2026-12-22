@@ -90,6 +90,9 @@ class AFKManager(private val plugin: PixelEssentials) {
      * Check for players who have been inactive and mark them as AFK
      */
     private fun checkAfkPlayers() {
+        val timeout = plugin.configProvider.afkTimeout
+        if (timeout <= 0) return // Automatic AFK is turned off
+
         val currentTime = System.currentTimeMillis() / 1000
 
         Bukkit.getOnlinePlayers().forEach { player ->
@@ -104,7 +107,7 @@ class AFKManager(private val plugin: PixelEssentials) {
             val idleTime = currentTime - lastActiveTime
 
             // If player has been idle for too long, mark them AFK
-            if (idleTime >= plugin.configProvider.afkTimeout) {
+            if (idleTime >= timeout) {
                 setAfk(player, true)
             }
         }

@@ -48,6 +48,7 @@ messages:
     enabled: true
     message: "<yellow>{username} left the game</yellow>"
 
+# Seconds without activity before a player is marked AFK. Set to 0 to only use /afk
 afk:
   timeout: 300
 
