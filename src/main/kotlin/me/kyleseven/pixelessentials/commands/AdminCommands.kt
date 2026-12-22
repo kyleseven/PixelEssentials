@@ -28,13 +28,18 @@ class AdminCommands(private val plugin: PixelEssentials) : BaseCommand() {
     }
 
     @CommandAlias("enderchest|ec")
-    @Description("Open the ender chest of another player")
+    @Description("Open your own or another player's ender chest")
     @CommandCompletion("@players")
     @CommandPermission("pixelessentials.enderchest")
     fun onEnderchest(player: Player, @Optional target: OnlinePlayer?) {
-        if (target == null) {
+        if (target == null || target.player == player) {
             player.sendMessage(mmd("<gray>Opening your ender chest.</gray>"))
             player.openInventory(player.enderChest)
+            return
+        }
+
+        if (!player.hasPermission("pixelessentials.enderchest.others")) {
+            player.sendMessage(mmd("<red>You don't have permission to open other players' ender chests.</red>"))
             return
         }
 

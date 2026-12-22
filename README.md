@@ -57,7 +57,7 @@ Once built, the jar can be found in the `build/libs` directory.
 | `/seen`        | See when a player was last online.                                    | `pixelessentials.seen`                                                                          |
 | `/whois`       | See various info about a player, including UUID, IP, Ban Status.      | `pixelessentials.whois`                                                                         |
 | `/invsee`      | Open another player's inventory.                                      | `pixelessentials.invsee`                                                                        |
-| `/enderchest`  | Open another player's ender chest.                                    | `pixelessentials.enderchest`                                                                    |
+| `/enderchest`  | Open your own or another player's ender chest.                        | `pixelessentials.enderchest`<br/>`pixelessentials.enderchest.others`                            |
 | `/more`        | Fill your held item to a full stack.                                  | `pixelessentials.more`                                                                          |
 | `/sudo`        | Force another player to run a command.                                | `pixelessentials.sudo`                                                                          |
 | `/playtime`    | See your own or another player's playtime.                            | `pixelessentials.playtime`                                                                      |

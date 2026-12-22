@@ -52,7 +52,7 @@ class MainCommand(private val plugin: PixelEssentials) : BaseCommand() {
                 "/invsee", "Open the inventory of another player.", listOf("pixelessentials.invsee")
             ),
             CommandHelp(
-                "/enderchest", "Open the ender chest of another player.", listOf("pixelessentials.enderchest")
+                "/enderchest", "Open your own or another player's ender chest.", listOf("pixelessentials.enderchest")
             ),
             CommandHelp(
                 "/more", "Fill your held item to a full stack.", listOf("pixelessentials.more")
