@@ -105,7 +105,9 @@ class PlayerListener(private val plugin: PixelEssentials) : Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onPlayerRespawn(event: PlayerRespawnEvent) {
-        if (plugin.configProvider.backOnDeathNotificationEnabled && event.player.hasPermission("pixelessentials.back.ondeath")) {
+        // Leaving the End is also a respawn
+        val died = event.respawnReason == PlayerRespawnEvent.RespawnReason.DEATH
+        if (died && plugin.configProvider.backOnDeathNotificationEnabled && event.player.hasPermission("pixelessentials.back.ondeath")) {
             event.player.sendMessage(mmd("<gray>You can use <white>/back</white> to return to your death location.</gray>"))
         }
 
