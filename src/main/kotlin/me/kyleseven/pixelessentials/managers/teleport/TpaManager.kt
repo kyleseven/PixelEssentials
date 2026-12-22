@@ -34,12 +34,16 @@ class TpaManager(private val plugin: PixelEssentials) {
     }
 
     /**
-     * Remove and return a player's incoming request so they can accept or deny it.
+     * Get a player's incoming request without resolving it.
      */
-    fun takeIncoming(target: Player): IncomingRequest {
-        val request = pendingRequests.remove(target.uniqueId) ?: return IncomingRequest.None
+    fun getIncoming(target: Player): IncomingRequest {
+        val request = pendingRequests[target.uniqueId] ?: return IncomingRequest.None
         val requester = Bukkit.getPlayer(request.requester) ?: return IncomingRequest.RequesterOffline
         return IncomingRequest.Found(requester, target, request.type)
+    }
+
+    fun removeIncoming(target: Player) {
+        pendingRequests.remove(target.uniqueId)
     }
 
     /**

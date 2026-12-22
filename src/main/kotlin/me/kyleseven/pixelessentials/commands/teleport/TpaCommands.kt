@@ -72,7 +72,13 @@ class TpaCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @Description("Accept a teleport request")
     @CommandPermission("pixelessentials.tpaccept")
     fun onTpaccept(player: Player) {
-        when (val request = plugin.tpaManager.takeIncoming(player)) {
+        val request = plugin.tpaManager.getIncoming(player)
+
+        // The cooldown may have started after the request was sent
+        if (request is IncomingRequest.Found && rejectAcceptIfOnCooldown(request)) return
+
+        plugin.tpaManager.removeIncoming(player)
+        when (request) {
             IncomingRequest.None -> player.sendMessage(mmd("<gray>You have no pending teleport requests.</gray>"))
             IncomingRequest.RequesterOffline -> player.sendMessage(mmd("<gray>The requester is no longer online.</gray>"))
             is IncomingRequest.Found -> {
@@ -97,7 +103,9 @@ class TpaCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @Description("Deny a teleport request")
     @CommandPermission("pixelessentials.tpdeny")
     fun onTpdeny(player: Player) {
-        when (val request = plugin.tpaManager.takeIncoming(player)) {
+        val request = plugin.tpaManager.getIncoming(player)
+        plugin.tpaManager.removeIncoming(player)
+        when (request) {
             IncomingRequest.None -> player.sendMessage(mmd("<gray>You have no pending teleport requests.</gray>"))
             IncomingRequest.RequesterOffline -> player.sendMessage(mmd("<gray>The requester is no longer online.</gray>"))
             is IncomingRequest.Found -> {
@@ -142,6 +150,18 @@ class TpaCommands(private val plugin: PixelEssentials) : BaseCommand() {
 
             else -> player.sendMessage(mmd("<gray>Canceled <white>${canceled.size}</white> teleport requests.</gray>"))
         }
+    }
+
+    /**
+     * Check whether the player who would be moved is on cooldown, and if so, tell both players.
+     */
+    private fun rejectAcceptIfOnCooldown(request: IncomingRequest.Found): Boolean {
+        val mover = request.toTeleport().player
+        val other = if (mover == request.target) request.requester else request.target
+        if (!rejectIfOnCooldown(plugin, mover)) return false
+
+        rejectIfOnCooldown(plugin, mover, notify = other)
+        return true
     }
 
     private fun sendRequest(requester: Player, target: Player, type: TpaType) {
