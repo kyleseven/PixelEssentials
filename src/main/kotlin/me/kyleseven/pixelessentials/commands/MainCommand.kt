@@ -29,7 +29,7 @@ class MainCommand(private val plugin: PixelEssentials) : BaseCommand() {
             ),
             CommandHelp("/home", "Teleport to your home location.", listOf("pixelessentials.home")),
             CommandHelp("/sethome", "Set a home location.", listOf("pixelessentials.sethome")),
-            CommandHelp("/delhome", "Delete your home location.", listOf("pixelessentials.sethome")),
+            CommandHelp("/delhome", "Delete your home location.", listOf("pixelessentials.delhome")),
             CommandHelp("/warp", "Teleport to a warp location.", listOf("pixelessentials.warp")),
             CommandHelp("/setwarp", "Set a warp location.", listOf("pixelessentials.setwarp")),
             CommandHelp("/delwarp", "Delete a warp location.", listOf("pixelessentials.delwarp")),
