@@ -7,6 +7,7 @@ import me.kyleseven.pixelessentials.utils.*
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import java.util.UUID
 
 class UtilityCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @CommandAlias("afk")
@@ -93,13 +94,12 @@ class UtilityCommands(private val plugin: PixelEssentials) : BaseCommand() {
             return
         }
 
-        runTaskAsync(plugin) {
-            val offlinePlayer = playerName.let { Bukkit.getOfflinePlayer(it) }
+        runDbTaskForPlayer(plugin, playerName) { offlinePlayer ->
             val player = plugin.playerRepository.getPlayer(offlinePlayer.uniqueId) ?: run {
                 runTask(plugin) {
                     sender.sendMessage(mmd("<red>Player not found in database</red>"))
                 }
-                return@runTaskAsync
+                return@runDbTaskForPlayer
             }
 
             val lastSeenTimestamp = player.lastSeen * 1000L
@@ -128,25 +128,28 @@ class UtilityCommands(private val plugin: PixelEssentials) : BaseCommand() {
             return
         }
 
-        runTaskAsync(plugin) {
-            val playerUuid = if (playerName != null) {
-                val target = Bukkit.getPlayer(playerName) ?: Bukkit.getOfflinePlayer(playerName)
-                target.uniqueId
-            } else {
-                (sender as Player).uniqueId
-            }
+        val onlinePlayer = if (playerName != null) Bukkit.getPlayer(playerName) else sender as Player
+        if (onlinePlayer != null) {
+            runDbTask(plugin) { sendPlaytime(sender, onlinePlayer.uniqueId) }
+        } else if (playerName != null) {
+            runDbTaskForPlayer(plugin, playerName) { sendPlaytime(sender, it.uniqueId) }
+        }
+    }
 
-            val player = plugin.playerRepository.getPlayer(playerUuid) ?: run {
-                runTask(plugin) {
-                    sender.sendMessage(mmd("<red>Player not found in database</red>"))
-                }
-                return@runTaskAsync
+    /**
+     * Must be called from the database thread.
+     */
+    private fun sendPlaytime(sender: CommandSender, uuid: UUID) {
+        val player = plugin.playerRepository.getPlayer(uuid)
+
+        runTask(plugin) {
+            if (player == null) {
+                sender.sendMessage(mmd("<red>Player not found in database</red>"))
+                return@runTask
             }
 
             val playtime = String.format("%.2f hours", player.totalPlaytime / 3600.0)
-            runTask(plugin) {
-                sender.sendMessage(mmd("<gray>${player.lastAccountName}'s play time: <white>$playtime</white></gray>"))
-            }
+            sender.sendMessage(mmd("<gray>${player.lastAccountName}'s play time: <white>$playtime</white></gray>"))
         }
     }
 
@@ -155,13 +158,13 @@ class UtilityCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @CommandPermission("pixelessentials.playtimetop")
     fun onPlaytimeTop(sender: CommandSender, @Default("1") page: Int) {
         val pageSize = 8
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             val pageCount = Math.ceilDiv(plugin.playerRepository.getPlayerCount(), pageSize)
             if (page < 1 || page > pageCount) {
                 runTask(plugin) {
                     sender.sendMessage(mmd("<red>Invalid page number. Please use a number between 1 and $pageCount.</red>"))
                 }
-                return@runTaskAsync
+                return@runDbTask
             }
 
             val players = plugin.playerRepository.getPlaytimeLeaderboard(page, pageSize)

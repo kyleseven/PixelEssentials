@@ -6,8 +6,8 @@ import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.database.models.Warp
 import me.kyleseven.pixelessentials.database.models.toStoredLocation
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.runDbTask
 import me.kyleseven.pixelessentials.utils.runTask
-import me.kyleseven.pixelessentials.utils.runTaskAsync
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.JoinConfiguration
 import net.kyori.adventure.text.event.ClickEvent
@@ -32,7 +32,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
 
         if (rejectIfOnCooldown(plugin, sender)) return
 
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             val warp = plugin.warpRepository.getWarp(name)
 
             runTask(plugin) {
@@ -60,7 +60,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
 
         val location = player.location.toStoredLocation()
 
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             val existing = plugin.warpRepository.getWarp(name)
             if (existing != null) {
                 runTask(plugin) {
@@ -68,7 +68,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
                         mmd("<red>Warp location <white><name></white> already exists.</red>", Placeholder.unparsed("name", existing.name))
                     )
                 }
-                return@runTaskAsync
+                return@runDbTask
             }
 
             plugin.warpRepository.upsertWarp(Warp(name, location), player.uniqueId)
@@ -85,14 +85,14 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @Description("Delete a warp location")
     @CommandPermission("pixelessentials.delwarp")
     fun onDelwarp(player: Player, @Single name: String) {
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             plugin.warpRepository.getWarp(name) ?: run {
                 runTask(plugin) {
                     player.sendMessage(
                         mmd("<red>Warp location <white><name></white> does not exist.</red>", Placeholder.unparsed("name", name))
                     )
                 }
-                return@runTaskAsync
+                return@runDbTask
             }
 
             plugin.warpRepository.deleteWarp(name)
@@ -111,7 +111,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
             return
         }
 
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             val warps = plugin.warpRepository.getWarps()
 
             runTask(plugin) {

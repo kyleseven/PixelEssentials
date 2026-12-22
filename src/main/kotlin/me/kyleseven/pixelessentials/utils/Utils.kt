@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import org.bukkit.Bukkit
+import org.bukkit.OfflinePlayer
 import java.text.SimpleDateFormat
 import java.time.Duration
 import java.util.*
@@ -100,11 +101,38 @@ fun runTaskAsync(plugin: PixelEssentials, task: () -> Unit) {
 }
 
 /**
- * Run a task synchronously.
+ * Run a task on the database thread. Tasks run one at a time, in the order they were submitted.
+ * All database access after startup must go through here. Don't do other slow work in the task, since it delays saves.
+ *
+ * @param plugin The plugin instance.
+ * @param task The task to run.
+ */
+fun runDbTask(plugin: PixelEssentials, task: () -> Unit) {
+    plugin.databaseManager.executor.execute(task)
+}
+
+/**
+ * Look up a player by name, then run a task on the database thread.
+ * The lookup may wait on a request to Mojang, so it is kept off both the main and database threads.
+ *
+ * @param plugin The plugin instance.
+ * @param name The player's name.
+ * @param task The task to run with the player.
+ */
+fun runDbTaskForPlayer(plugin: PixelEssentials, name: String, task: (OfflinePlayer) -> Unit) {
+    runTaskAsync(plugin) {
+        val offlinePlayer = Bukkit.getOfflinePlayer(name)
+        runDbTask(plugin) { task(offlinePlayer) }
+    }
+}
+
+/**
+ * Run a task synchronously. Does nothing if the plugin is disabled, e.g. for database tasks finishing during shutdown.
  *
  * @param plugin The plugin instance.
  * @param task The task to run.
  */
 fun runTask(plugin: PixelEssentials, task: () -> Unit) {
+    if (!plugin.isEnabled) return
     Bukkit.getScheduler().runTask(plugin, Runnable(task))
 }

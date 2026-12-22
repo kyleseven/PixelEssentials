@@ -14,6 +14,7 @@ import java.sql.DriverManager
 class DatabaseManager(private val plugin: PixelEssentials) {
     private lateinit var connection: Connection
     lateinit var dsl: DSLContext
+    val executor = DatabaseExecutor(plugin.logger)
 
     fun connect(): Boolean {
         val databaseDir = File(plugin.dataFolder, "database").apply { mkdirs() }
@@ -55,11 +56,13 @@ class DatabaseManager(private val plugin: PixelEssentials) {
         }
     }
 
-    fun getConnection(): Connection {
-        return connection
-    }
-
+    /**
+     * Wait for queued database tasks to finish, then close the connection.
+     */
     fun disconnect() {
+        // Closing would block on the stuck task
+        if (!executor.shutdown(SHUTDOWN_TIMEOUT_SECONDS)) return
+
         try {
             if (::connection.isInitialized && !connection.isClosed) {
                 connection.createStatement().use { statement ->
@@ -70,5 +73,9 @@ class DatabaseManager(private val plugin: PixelEssentials) {
         } catch (e: Exception) {
             plugin.logger.log(java.util.logging.Level.SEVERE, "Failed to disconnect from the database:", e)
         }
+    }
+
+    private companion object {
+        const val SHUTDOWN_TIMEOUT_SECONDS = 10L
     }
 }

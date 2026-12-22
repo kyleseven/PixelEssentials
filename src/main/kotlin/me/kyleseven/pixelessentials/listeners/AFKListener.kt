@@ -2,6 +2,7 @@ package me.kyleseven.pixelessentials.listeners
 
 import io.papermc.paper.event.player.AsyncChatEvent
 import me.kyleseven.pixelessentials.PixelEssentials
+import me.kyleseven.pixelessentials.utils.runTask
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
@@ -31,7 +32,12 @@ class AFKListener(private val plugin: PixelEssentials) : Listener {
 
     @EventHandler
     fun onPlayerChat(event: AsyncChatEvent) {
-        plugin.afkManager.updateActivity(event.player)
+        // Chat is async, update AFK status on the main thread
+        runTask(plugin) {
+            if (event.player.isOnline) {
+                plugin.afkManager.updateActivity(event.player)
+            }
+        }
     }
 
     @EventHandler

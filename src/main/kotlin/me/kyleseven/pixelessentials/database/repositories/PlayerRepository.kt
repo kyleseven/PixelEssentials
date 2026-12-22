@@ -29,6 +29,10 @@ class PlayerRepository(private val dsl: DSLContext) {
         return dsl.select(count()).from(PLAYERS).fetchOne()?.value1() ?: 0
     }
 
+    /**
+     * Add a player, or update the name, IP address, and last seen time of an existing one.
+     * An existing player's first join and playtime are left alone.
+     */
     fun upsertPlayer(player: Player) {
         dsl.insertInto(PLAYERS)
             .set(PLAYERS.UUID, player.uuid)
@@ -41,9 +45,7 @@ class PlayerRepository(private val dsl: DSLContext) {
             .doUpdate()
             .set(PLAYERS.LAST_ACCOUNT_NAME, player.lastAccountName)
             .set(PLAYERS.IP_ADDRESS, player.ipAddress)
-            .set(PLAYERS.FIRST_JOIN, player.firstJoin)
             .set(PLAYERS.LAST_SEEN, player.lastSeen)
-            .set(PLAYERS.TOTAL_PLAYTIME, player.totalPlaytime)
             .execute()
     }
 
@@ -53,6 +55,18 @@ class PlayerRepository(private val dsl: DSLContext) {
             .set(PLAYERS.TOTAL_PLAYTIME, PLAYERS.TOTAL_PLAYTIME.plus(playtime))
             .where(PLAYERS.UUID.eq(uuid.toString()))
             .execute()
+    }
+
+    /**
+     * Update several players' last seen time and playtime in a single transaction.
+     *
+     * @param playtimes Seconds to add, by player.
+     */
+    fun addPlaytimes(playtimes: Map<UUID, Long>) {
+        dsl.transaction { config ->
+            val repository = PlayerRepository(config.dsl())
+            playtimes.forEach { (uuid, playtime) -> repository.updateLastSeenAndPlaytime(uuid, playtime) }
+        }
     }
 
     fun getPlayerLastLocation(uuid: UUID): StoredLocation? {

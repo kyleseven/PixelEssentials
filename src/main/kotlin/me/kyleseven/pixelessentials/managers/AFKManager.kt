@@ -41,12 +41,8 @@ class AFKManager(private val plugin: PixelEssentials) {
         return afkPlayers.containsKey(player.uniqueId)
     }
 
-    fun isAfk(uuid: UUID): Boolean {
-        return afkPlayers.containsKey(uuid)
-    }
-
     /**
-     * Set a player's AFK status
+     * Set a player's AFK status. Must be called from the main thread.
      */
     fun setAfk(player: Player, isAfk: Boolean) {
         val uuid = player.uniqueId
@@ -54,6 +50,7 @@ class AFKManager(private val plugin: PixelEssentials) {
         if (isAfk && !afkPlayers.containsKey(uuid)) {
             // Player is going AFK
             afkPlayers[uuid] = System.currentTimeMillis() / 1000
+            plugin.playtimeTracker.pauseSession(uuid)
             broadcastAfkStatus(player, true)
         } else if (!isAfk && afkPlayers.containsKey(uuid)) {
             // Player is no longer AFK
@@ -62,12 +59,13 @@ class AFKManager(private val plugin: PixelEssentials) {
 
             lastActivity[uuid] = System.currentTimeMillis() / 1000
 
-            plugin.playtimeTracker.handleAfkReturn(uuid)
+            plugin.playtimeTracker.resumeSession(uuid)
         }
     }
 
     /**
-     * Update a player's activity timestamp and remove AFK status if they were AFK
+     * Update a player's activity timestamp and remove AFK status if they were AFK.
+     * Must be called from the main thread.
      */
     fun updateActivity(player: Player) {
         val currentTime = System.currentTimeMillis() / 1000

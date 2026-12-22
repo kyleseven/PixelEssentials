@@ -7,8 +7,8 @@ import co.aikar.commands.annotation.Description
 import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.database.models.toStoredLocation
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.runDbTask
 import me.kyleseven.pixelessentials.utils.runTask
-import me.kyleseven.pixelessentials.utils.runTaskAsync
 import org.bukkit.entity.Player
 
 class HomeCommands(private val plugin: PixelEssentials) : BaseCommand() {
@@ -29,7 +29,7 @@ class HomeCommands(private val plugin: PixelEssentials) : BaseCommand() {
     fun onSethome(player: Player) {
         val home = player.location.toStoredLocation()
 
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             plugin.playerRepository.upsertPlayerHome(player.uniqueId, home)
 
             runTask(plugin) {
@@ -42,12 +42,12 @@ class HomeCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @Description("Delete your home location")
     @CommandPermission("pixelessentials.delhome")
     fun onDelhome(player: Player) {
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             plugin.playerRepository.getPlayerHome(player.uniqueId) ?: run {
                 runTask(plugin) {
                     player.sendMessage(mmd("<red>You don't have a home location set.</red>"))
                 }
-                return@runTaskAsync
+                return@runDbTask
             }
 
             plugin.playerRepository.deletePlayerHome(player.uniqueId)

@@ -1,98 +1,96 @@
 package me.kyleseven.pixelessentials.managers
 
 import me.kyleseven.pixelessentials.PixelEssentials
+import me.kyleseven.pixelessentials.utils.runDbTask
+import me.kyleseven.pixelessentials.utils.runTask
 import org.bukkit.Bukkit
+import org.bukkit.scheduler.BukkitTask
 import java.util.*
-import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Tracks online players' playtime. Must only be used from the main thread; only the saving happens elsewhere.
+ */
 class PlaytimeTracker(private val plugin: PixelEssentials) {
-    private val sessionStartTimes = ConcurrentHashMap<UUID, Long>()
+    private val sessions = HashMap<UUID, PlaySession>()
 
-    private val updateIntervalTicks = 6000L
-    private var taskId: Int = -1
+    // Seconds from failed saves, retried with the next save
+    private val failedPlaytimes = HashMap<UUID, Long>()
 
-    /**
-     * Start tracking a player's session
-     */
-    fun startSession(uuid: UUID) {
-        val currentTimestamp = System.currentTimeMillis() / 1000
-        sessionStartTimes[uuid] = currentTimestamp
-    }
-
-    /**
-     * End a player's session and return the session duration
-     */
-    fun endSession(uuid: UUID): Long {
-        val currentTimestamp = System.currentTimeMillis() / 1000
-        val startTime = sessionStartTimes.remove(uuid) ?: return 0
-
-        // Don't count time if player is AFK
-        return if (plugin.afkManager.isAfk(uuid)) {
-            0
-        } else {
-            currentTimestamp - startTime
-        }
-    }
+    private val saveIntervalTicks = 6000L
+    private var task: BukkitTask? = null
 
     /**
      * Initialize the playtime tracker
      */
     fun initialize() {
-        taskId = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, Runnable {
-            updatePlaytimes()
-        }, updateIntervalTicks, updateIntervalTicks).taskId
+        task = Bukkit.getScheduler().runTaskTimer(plugin, Runnable {
+            savePlaytimes()
+        }, saveIntervalTicks, saveIntervalTicks)
     }
 
     /**
-     * Shutdown the playtime tracker
+     * Shutdown the playtime tracker, queueing a final save for all online players
      */
     fun shutdown() {
-        if (taskId != -1) {
-            Bukkit.getScheduler().cancelTask(taskId)
-        }
-
-        // Process final playtimes for all online players
-        sessionStartTimes.keys.forEach { uuid ->
-            val finalPlaytime = endSession(uuid)
-            if (finalPlaytime > 0) {
-                plugin.playerRepository.updateLastSeenAndPlaytime(uuid, finalPlaytime)
-            }
-        }
-
-        sessionStartTimes.clear()
+        task?.cancel()
+        savePlaytimes()
+        sessions.clear()
     }
 
     /**
-     * Update all player playtimes in the database
+     * Start tracking a player's session
      */
-    private fun updatePlaytimes() {
-        val currentTimestamp = System.currentTimeMillis() / 1000
-        val toUpdate = HashMap<UUID, Long>()
-
-        sessionStartTimes.forEach { (uuid, startTime) ->
-            // Skip AFK players, just update their session start time
-            if (plugin.afkManager.isAfk(uuid)) {
-                sessionStartTimes[uuid] = currentTimestamp
-                return@forEach
-            }
-
-            val elapsedTime = currentTimestamp - startTime
-            if (elapsedTime > 0) {
-                toUpdate[uuid] = elapsedTime
-                sessionStartTimes[uuid] = currentTimestamp
-            }
-        }
-
-        toUpdate.forEach { (uuid, playtime) ->
-            plugin.playerRepository.updateLastSeenAndPlaytime(uuid, playtime)
-        }
+    fun startSession(uuid: UUID) {
+        sessions[uuid] = PlaySession(now())
     }
 
     /**
-     * Handle a player coming back from AFK
+     * Stop counting a player's playtime, e.g. while they are AFK
      */
-    fun handleAfkReturn(uuid: UUID) {
-        // Reset session start time for the player
-        startSession(uuid)
+    fun pauseSession(uuid: UUID) {
+        sessions[uuid]?.pause(now())
+    }
+
+    /**
+     * Continue counting a paused player's playtime
+     */
+    fun resumeSession(uuid: UUID) {
+        sessions[uuid]?.resume(now())
+    }
+
+    /**
+     * End a player's session
+     *
+     * @return The playtime in seconds that still has to be saved.
+     */
+    fun endSession(uuid: UUID): Long {
+        return sessions.remove(uuid)?.drainSeconds(now()) ?: 0
+    }
+
+    private fun savePlaytimes() {
+        val now = now()
+        val playtimes = HashMap(failedPlaytimes)
+        failedPlaytimes.clear()
+        sessions.forEach { (uuid, session) ->
+            val seconds = session.drainSeconds(now)
+            if (seconds > 0) playtimes.merge(uuid, seconds, Long::plus)
+        }
+        if (playtimes.isEmpty()) return
+
+        runDbTask(plugin) {
+            try {
+                plugin.playerRepository.addPlaytimes(playtimes)
+            } catch (e: Exception) {
+                runTask(plugin) {
+                    playtimes.forEach { (uuid, seconds) -> failedPlaytimes.merge(uuid, seconds, Long::plus) }
+                }
+                throw e
+            }
+        }
+    }
+
+    // Not affected by system time changes
+    private fun now(): Long {
+        return System.nanoTime() / 1_000_000
     }
 }

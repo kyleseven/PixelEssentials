@@ -4,8 +4,8 @@ import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.database.models.StoredLocation
 import me.kyleseven.pixelessentials.managers.teleport.Teleport
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.runDbTask
 import me.kyleseven.pixelessentials.utils.runTask
-import me.kyleseven.pixelessentials.utils.runTaskAsync
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import org.bukkit.entity.Player
@@ -39,7 +39,7 @@ internal fun rejectIfOnCooldown(plugin: PixelEssentials, player: Player, notify:
  *
  * @param destinationName Shown to the player in the teleport messages.
  * @param notFound Sent to the player if [load] returns null.
- * @param load Loads the location. Runs asynchronously.
+ * @param load Loads the location. Runs on the database thread.
  */
 internal fun teleportToStored(
     plugin: PixelEssentials,
@@ -48,7 +48,7 @@ internal fun teleportToStored(
     notFound: Component,
     load: () -> StoredLocation?
 ) {
-    runTaskAsync(plugin) {
+    runDbTask(plugin) {
         val stored = load()
 
         runTask(plugin) {

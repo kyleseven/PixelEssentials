@@ -4,8 +4,8 @@ import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.database.models.Player
 import me.kyleseven.pixelessentials.database.models.toStoredLocation
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.runDbTask
 import me.kyleseven.pixelessentials.utils.runTask
-import me.kyleseven.pixelessentials.utils.runTaskAsync
 import net.kyori.adventure.text.Component
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -30,9 +30,11 @@ class PlayerListener(private val plugin: PixelEssentials) : Listener {
         }
         event.joinMessage(null)
 
-        runTaskAsync(plugin) {
-            val existingPlayer = plugin.playerRepository.getPlayer(uuid)
-            val isNewPlayer = existingPlayer == null
+        plugin.playtimeTracker.startSession(uuid)
+        plugin.afkManager.handlePlayerJoin(uuid)
+
+        runDbTask(plugin) {
+            val isNewPlayer = plugin.playerRepository.getPlayer(uuid) == null
 
             // Teleport them to spawn if they are a new player
             if (isNewPlayer) {
@@ -45,25 +47,16 @@ class PlayerListener(private val plugin: PixelEssentials) : Listener {
 
             val currentTimestamp = (System.currentTimeMillis() / 1000)
 
-            plugin.playtimeTracker.startSession(uuid)
-            plugin.afkManager.handlePlayerJoin(player.uniqueId)
-
-            val dbPlayer = existingPlayer ?: Player(
-                lastAccountName = player.name,
-                uuid = uuid.toString(),
-                ipAddress = ipAddress,
-                firstJoin = currentTimestamp,
-                lastSeen = currentTimestamp,
-                totalPlaytime = 0
+            plugin.playerRepository.upsertPlayer(
+                Player(
+                    lastAccountName = player.name,
+                    uuid = uuid.toString(),
+                    ipAddress = ipAddress,
+                    firstJoin = currentTimestamp,
+                    lastSeen = currentTimestamp,
+                    totalPlaytime = 0
+                )
             )
-
-            val updatedPlayer = dbPlayer.copy(
-                lastAccountName = player.name,
-                ipAddress = ipAddress,
-                lastSeen = currentTimestamp
-            )
-
-            plugin.playerRepository.upsertPlayer(updatedPlayer)
 
             // Broadcast welcome message
             runTask(plugin) {
@@ -90,12 +83,11 @@ class PlayerListener(private val plugin: PixelEssentials) : Listener {
         }
 
         val uuid = event.player.uniqueId
-        // Read the location on the main thread
+        // End the session and read the location on the main thread
+        val sessionTime = plugin.playtimeTracker.endSession(uuid)
         val lastLocation = event.player.location.toStoredLocation()
 
-        runTaskAsync(plugin) {
-            // End playtime session and update database
-            val sessionTime = plugin.playtimeTracker.endSession(uuid)
+        runDbTask(plugin) {
             plugin.playerRepository.updateLastSeenAndPlaytime(uuid, sessionTime)
 
             plugin.playerRepository.upsertPlayerLastLocation(uuid, lastLocation)

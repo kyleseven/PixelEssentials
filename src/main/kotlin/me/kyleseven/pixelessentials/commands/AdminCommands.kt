@@ -86,13 +86,12 @@ class AdminCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @CommandCompletion("@players")
     @CommandPermission("pixelessentials.whois")
     fun onWhois(sender: CommandSender, playerName: String) {
-        runTaskAsync(plugin) {
-            val offlinePlayer = Bukkit.getOfflinePlayer(playerName)
+        runDbTaskForPlayer(plugin, playerName) { offlinePlayer ->
             val player = plugin.playerRepository.getPlayer(offlinePlayer.uniqueId) ?: run {
                 runTask(plugin) {
                     sender.sendMessage(mmd("<red>Player not found in database</red>"))
                 }
-                return@runTaskAsync
+                return@runDbTaskForPlayer
             }
 
             val lastLocation = plugin.playerRepository.getPlayerLastLocation(offlinePlayer.uniqueId)

@@ -7,8 +7,8 @@ import co.aikar.commands.annotation.Description
 import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.database.models.toStoredLocation
 import me.kyleseven.pixelessentials.utils.mmd
+import me.kyleseven.pixelessentials.utils.runDbTask
 import me.kyleseven.pixelessentials.utils.runTask
-import me.kyleseven.pixelessentials.utils.runTaskAsync
 import org.bukkit.entity.Player
 
 class SpawnCommands(private val plugin: PixelEssentials) : BaseCommand() {
@@ -29,7 +29,7 @@ class SpawnCommands(private val plugin: PixelEssentials) : BaseCommand() {
     fun onSetspawn(player: Player) {
         val spawn = player.location.toStoredLocation()
 
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             plugin.spawnRepository.upsertSpawn(spawn)
 
             runTask(plugin) {
@@ -42,12 +42,12 @@ class SpawnCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @Description("Delete the spawn location")
     @CommandPermission("pixelessentials.delspawn")
     fun onDelspawn(player: Player) {
-        runTaskAsync(plugin) {
+        runDbTask(plugin) {
             plugin.spawnRepository.getSpawn() ?: run {
                 runTask(plugin) {
                     player.sendMessage(mmd("<red>Spawn location has not been set.</red>"))
                 }
-                return@runTaskAsync
+                return@runDbTask
             }
 
             plugin.spawnRepository.deleteSpawn()
