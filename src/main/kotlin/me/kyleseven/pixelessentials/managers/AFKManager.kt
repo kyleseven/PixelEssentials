@@ -12,6 +12,7 @@ class AFKManager(private val plugin: PixelEssentials) {
     private val lastActivity = ConcurrentHashMap<UUID, Long>()
 
     private val checkIntervalTicks = 1200L
+    private val gracePeriodSeconds = 5
     private var taskId: Int = -1
 
     /**
@@ -39,6 +40,14 @@ class AFKManager(private val plugin: PixelEssentials) {
      */
     fun isAfk(player: Player): Boolean {
         return afkPlayers.containsKey(player.uniqueId)
+    }
+
+    /**
+     * Check if a player went AFK in the last few seconds
+     */
+    fun isNewlyAfk(player: Player): Boolean {
+        val afkSince = afkPlayers[player.uniqueId] ?: return false
+        return System.currentTimeMillis() / 1000 - afkSince < gracePeriodSeconds
     }
 
     /**
