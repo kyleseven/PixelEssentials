@@ -58,7 +58,7 @@ class AdminCommands(private val plugin: PixelEssentials) : BaseCommand() {
             return
         }
 
-        val maxStackSize = itemInHand.type.maxStackSize
+        val maxStackSize = itemInHand.maxStackSize
         itemInHand.amount = maxStackSize
 
         player.sendMessage(mmd("<gray>Stacked </gray><white>${mms(itemInHand.displayName())}</white><gray> to </gray><white>$maxStackSize</white><gray>.</gray>"))
