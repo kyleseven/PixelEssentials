@@ -23,6 +23,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @CommandAlias("warp")
     @Description("Teleport to a warp location or list all warps")
     @CommandPermission("pixelessentials.warp")
+    @CommandCompletion("@warps")
     fun onWarp(sender: CommandSender, @Optional @Single name: String?) {
         // List all warp locations if name is not provided or sender is not a player
         if (name.isNullOrBlank() || sender !is Player) {
@@ -32,21 +33,15 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
 
         if (rejectIfOnCooldown(plugin, sender)) return
 
-        runDbTask(plugin) {
-            val warp = plugin.warpRepository.getWarp(name)
-
-            runTask(plugin) {
-                if (warp == null) {
-                    sender.sendMessage(
-                        mmd("<red>Warp location <white><name></white> does not exist.</red>", Placeholder.unparsed("name", name))
-                    )
-                    return@runTask
-                }
-
-                // Use the stored name so the messages match its saved capitalization
-                teleportToStored(plugin, sender, warp.name, warp.location)
-            }
+        val warp = plugin.warpRepository.getWarp(name) ?: run {
+            sender.sendMessage(
+                mmd("<red>Warp location <white><name></white> does not exist.</red>", Placeholder.unparsed("name", name))
+            )
+            return
         }
+
+        // Use the stored name so the messages match its saved capitalization
+        teleportToStored(plugin, sender, warp.name, warp.location)
     }
 
     @CommandAlias("setwarp")
@@ -84,6 +79,7 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
     @CommandAlias("delwarp")
     @Description("Delete a warp location")
     @CommandPermission("pixelessentials.delwarp")
+    @CommandCompletion("@warps")
     fun onDelwarp(player: Player, @Single name: String) {
         runDbTask(plugin) {
             plugin.warpRepository.getWarp(name) ?: run {
@@ -111,16 +107,11 @@ class WarpCommands(private val plugin: PixelEssentials) : BaseCommand() {
             return
         }
 
-        runDbTask(plugin) {
-            val warps = plugin.warpRepository.getWarps()
-
-            runTask(plugin) {
-                if (warps.isEmpty()) {
-                    sender.sendMessage(mmd("<red>There are no warps.</red>"))
-                } else {
-                    sender.sendMessage(buildWarpList(warps))
-                }
-            }
+        val warps = plugin.warpRepository.getWarps()
+        if (warps.isEmpty()) {
+            sender.sendMessage(mmd("<red>There are no warps.</red>"))
+        } else {
+            sender.sendMessage(buildWarpList(warps))
         }
     }
 

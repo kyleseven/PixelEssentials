@@ -8,11 +8,19 @@ import me.kyleseven.pixelessentials.database.models.Warp
 import org.jooq.DSLContext
 import java.util.*
 
+/**
+ * Stores warps. All warps are kept in memory, so reads are fast and safe from any thread.
+ */
 class WarpRepository(private val dsl: DSLContext) {
+    // In creation order. Replaced on write so other threads can read it safely
+    @Volatile
+    private var warps: Map<String, Warp> = dsl.selectFrom(WARPS)
+        .orderBy(WARPS.WARP_ID)
+        .fetch { it.toWarp() }
+        .associateBy { cacheKey(it.name) }
+
     fun getWarp(name: String): Warp? {
-        return dsl.selectFrom(WARPS)
-            .where(WARPS.NAME.eq(name))
-            .fetchOne()?.toWarp()
+        return warps[cacheKey(name)]
     }
 
     fun upsertWarp(warp: Warp, creatorUUID: UUID) {
@@ -46,24 +54,29 @@ class WarpRepository(private val dsl: DSLContext) {
             .set(WARPS.YAW, location.yaw)
             .set(WARPS.WORLD, location.world)
             .execute()
+
+        // Keep the saved capitalization
+        val key = cacheKey(warp.name)
+        warps = warps + (key to warp.copy(name = warps[key]?.name ?: warp.name))
     }
 
     fun deleteWarp(name: String) {
         dsl.deleteFrom(WARPS)
             .where(WARPS.NAME.eq(name))
             .execute()
+
+        warps = warps - cacheKey(name)
     }
 
     fun getWarps(): List<Warp> {
-        return dsl.selectFrom(WARPS)
-            .fetch { it.toWarp() }
+        return warps.values.toList()
     }
 
-    fun getWarpsPaginated(page: Int, pageSize: Int): List<Warp> {
-        return dsl.selectFrom(WARPS)
-            .limit(pageSize)
-            .offset((page - 1) * pageSize)
-            .fetch { it.toWarp() }
+    /**
+     * Ignore case the same way as the database column (NOCASE), which only does so for A-Z.
+     */
+    private fun cacheKey(name: String): String {
+        return String(CharArray(name.length) { i -> if (name[i] in 'A'..'Z') name[i].lowercaseChar() else name[i] })
     }
 
     private fun WarpsRecord.toWarp(): Warp {

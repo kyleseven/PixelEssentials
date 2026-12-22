@@ -134,6 +134,14 @@ open class PixelEssentials : JavaPlugin() {
         commandManager.commandCompletions.registerCompletion("materials") {
             Material.entries.filter { it.isItem }.map { it.name.lowercase() }
         }
+        commandManager.commandCompletions.registerCompletion("warps") { context ->
+            // Don't reveal warps to players who can't list them
+            if (context.sender.hasPermission("pixelessentials.warp.list")) {
+                warpRepository.getWarps().map { it.name }
+            } else {
+                emptyList()
+            }
+        }
     }
 
     private fun setupChat(): Chat? {

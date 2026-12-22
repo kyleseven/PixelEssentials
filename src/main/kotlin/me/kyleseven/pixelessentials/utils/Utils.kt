@@ -102,7 +102,8 @@ fun runTaskAsync(plugin: PixelEssentials, task: () -> Unit) {
 
 /**
  * Run a task on the database thread. Tasks run one at a time, in the order they were submitted.
- * All database access after startup must go through here. Don't do other slow work in the task, since it delays saves.
+ * All database access after startup must go through here, except reads that a
+ * repository serves from memory (spawn and warps). Don't do other slow work in the task, since it delays saves.
  *
  * @param plugin The plugin instance.
  * @param task The task to run.
