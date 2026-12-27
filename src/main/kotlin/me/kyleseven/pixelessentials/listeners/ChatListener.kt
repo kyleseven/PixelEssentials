@@ -6,6 +6,11 @@ import me.kyleseven.pixelessentials.PixelEssentials
 import me.kyleseven.pixelessentials.utils.mmd
 import me.kyleseven.pixelessentials.utils.stripAllTags
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TextReplacementConfig
+import net.kyori.adventure.text.event.ClickEvent
+import net.kyori.adventure.text.event.HoverEvent
+import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -16,7 +21,15 @@ class ChatListener(private val plugin: PixelEssentials) : Listener, ChatRenderer
     private val urlPattern = Pattern.compile(
         "(?i)\\b((?:https?|ftp)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|])",
         Pattern.CASE_INSENSITIVE
-    ).toRegex()
+    )
+    private val urlReplacement = TextReplacementConfig.builder()
+        .match(urlPattern)
+        .replacement { match, builder ->
+            builder.clickEvent(ClickEvent.openUrl(match.group()))
+                .hoverEvent(HoverEvent.showText(Component.text("Click to open URL")))
+                .decorate(TextDecoration.UNDERLINED)
+        }
+        .build()
 
     @EventHandler
     fun onChat(event: AsyncChatEvent) {
@@ -33,34 +46,27 @@ class ChatListener(private val plugin: PixelEssentials) : Listener, ChatRenderer
         val username = source.name
         val rawMessage = LegacyComponentSerializer.legacySection().serialize(message)
 
-        val processedMessage = processMessage(source, rawMessage)
-
+        // Insert the message as a component, so it is never parsed as part of the format
         val formattedMessage = format.replace("{prefix}", prefix)
             .replace("{suffix}", suffix)
             .replace("{username}", username)
-            .replace("{message}", processedMessage)
+            .replace("{message}", "<message>")
 
-        return mmd(formattedMessage)
+        return mmd(formattedMessage, Placeholder.component("message", processMessage(source, rawMessage)))
     }
 
-    private fun processMessage(player: Player, rawMessage: String): String {
-        var processedMessage = rawMessage
-
-        if (!player.hasPermission("pixelessentials.chat.minimessage")) {
-            processedMessage = stripAllTags(rawMessage)
+    private fun processMessage(player: Player, rawMessage: String): Component {
+        val message = if (player.hasPermission("pixelessentials.chat.minimessage")) {
+            mmd(rawMessage)
+        } else {
+            Component.text(stripAllTags(rawMessage))
         }
 
-        if (player.hasPermission("pixelessentials.chat.url")) {
-            processedMessage = makeUrlsClickable(processedMessage)
-        }
-
-        return processedMessage
-    }
-
-    private fun makeUrlsClickable(message: String): String {
-        return urlPattern.replace(message) { matchResult ->
-            val url = matchResult.value
-            "<click:open_url:'$url'><hover:show_text:'Click to open URL'><u>$url</u></hover></click>"
+        // Add links after parsing, so their markup can't complete a tag in the message
+        return if (player.hasPermission("pixelessentials.chat.url")) {
+            message.replaceText(urlReplacement)
+        } else {
+            message
         }
     }
 }
